@@ -1,0 +1,23 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "viceonpan.custom-difficulties",
+	"name": "Bodrio Custom Difficulties",
+	"version": "v1.0.0",
+	"developer": "viceonpan",
+	"description": "Pone dificultades personalizadas a niveles segun una lista online. Se superpone a More Difficulties y Demons in Between.",
+	"tags": ["online", "enhancement"],
+	"settings": {
+		"data-url": {
+			"type": "string",
+			"name": "URL de las dificultades",
+			"description": "Archivo difficulties.json de tu pagina (GitHub Pages). Se lee al abrir el juego.",
+			"default": "https://viceonpan.github.io/bodrio-mods/difficulties.json"
+		}
+	}
+}
