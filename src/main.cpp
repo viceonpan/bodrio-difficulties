@@ -174,15 +174,35 @@ inline void loadData() {
     });
 }
 
+inline void collectFaces(CCNode* n, std::vector<GJDifficultySprite*>& out) {
+    if (!n) return;
+    if (auto f = typeinfo_cast<GJDifficultySprite*>(n)) out.push_back(f);
+    auto kids = n->getChildren();
+    if (!kids) return;
+    for (unsigned i = 0; i < kids->count(); i++) {
+        collectFaces(static_cast<CCNode*>(kids->objectAtIndex(i)), out);
+    }
+}
+
 // Pone (o quita) el sprite de dificultad personalizada dentro de "root".
+// El sprite se agrega al nodo raiz con un zOrder muy alto, asi queda POR ENCIMA de cualquier
+// cara (la original o la que ponga otro mod), y se ocultan las caras de abajo.
 // Devuelve true si ya no hace falta reintentar.
 inline bool applyTo(CCNode* root, int levelID) {
     if (!root) return true;
-    auto face = typeinfo_cast<GJDifficultySprite*>(root->getChildByIDRecursive("difficulty-sprite"));
-    if (!face) return true;
+
+    std::vector<GJDifficultySprite*> faces;
+    collectFaces(root, faces);
+    if (faces.empty()) return true;
+
+    // cara principal: la de id "difficulty-sprite", o la primera que haya
+    GJDifficultySprite* face = faces.front();
+    if (auto byId = typeinfo_cast<GJDifficultySprite*>(root->getChildByIDRecursive("difficulty-sprite"))) {
+        face = byId;
+    }
 
     auto overlayID = "custom-difficulty"_spr;
-    auto old = face->getChildByID(overlayID);
+    auto old = root->getChildByID(overlayID);
 
     if (!dataReady()) return false;   // todavia no llegaron los datos
 
@@ -201,30 +221,43 @@ inline bool applyTo(CCNode* root, int levelID) {
     if (!diff) {
         if (old) {
             old->removeFromParent();
-            face->setOpacity(255);
+            for (auto f : faces) f->setOpacity(255);
         }
         return true;
     }
 
     if (!tex) return false;   // icono aun descargandose
 
-    // Ya esta puesto y correcto: no hacer nada
-    if (old && face->getOpacity() == 0) {
-        if (auto spr = typeinfo_cast<CCSprite*>(old); spr && spr->getTexture() == tex) return true;
-    }
-    if (old) old->removeFromParent();
-
     auto fs = face->getContentSize();
     auto ts = tex->getContentSize();
     if (ts.width <= 0.f || ts.height <= 0.f) return true;
 
-    auto ov = CCSprite::createWithTexture(tex);
-    ov->setID(overlayID);
-    float k = std::min(fs.width / ts.width, fs.height / ts.height) * diff->scale;
+    // Medidas y posicion de la cara en el espacio del nodo raiz
+    // (funciona aunque la cara este anidada dentro de otros nodos escalados)
+    auto toRoot = [&](CCPoint p) {
+        return root->convertToNodeSpace(face->convertToWorldSpace(p));
+    };
+    auto origin = toRoot({0.f, 0.f});
+    float w = ccpDistance(origin, toRoot({fs.width, 0.f}));
+    float h = ccpDistance(origin, toRoot({0.f, fs.height}));
+    if (w <= 0.f || h <= 0.f) return false;   // la cara aun no tiene tamano: reintentar
+    auto center = toRoot({fs.width / 2 + diff->offsetX, fs.height / 2 + diff->offsetY});
+    float k = std::min(w / ts.width, h / ts.height) * diff->scale;
+
+    CCSprite* ov = old ? typeinfo_cast<CCSprite*>(old) : nullptr;
+    if (!ov) {
+        ov = CCSprite::createWithTexture(tex);
+        ov->setID(overlayID);
+        root->addChild(ov, 9999);
+    } else if (ov->getTexture() != tex) {
+        ov->setTexture(tex);
+        ov->setTextureRect(CCRect{0.f, 0.f, ts.width, ts.height});
+    }
     ov->setScale(k);
-    ov->setPosition({fs.width / 2 + diff->offsetX, fs.height / 2 + diff->offsetY});
-    face->addChild(ov, 10);
-    face->setOpacity(0);   // oculta solo la cara de abajo; el brillo de featured/epic se queda
+    ov->setPosition(center);
+
+    // ocultar solo la imagen de las caras de abajo (el brillo de featured/epic se queda)
+    for (auto f : faces) f->setOpacity(0);
     return true;
 }
 
