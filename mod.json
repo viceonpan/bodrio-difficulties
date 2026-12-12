@@ -8,7 +8,7 @@
 	},
 	"id": "viceonpan.custom-difficulties",
 	"name": "Bodrio Custom Difficulties",
-	"version": "v1.0.0",
+	"version": "v1.0.2",
 	"developer": "viceonpan",
 	"description": "Pone dificultades personalizadas a niveles segun una lista online. Se superpone a More Difficulties y Demons in Between.",
 	"tags": ["online", "enhancement"],
